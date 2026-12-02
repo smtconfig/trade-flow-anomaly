@@ -1,4 +1,4 @@
-# bist-flow-anomaly
+# trade-flow-anomaly
 
 Explainable broker-flow anomaly detection for order-flow data, written in TypeScript with zero runtime dependencies.
 

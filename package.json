@@ -1,5 +1,5 @@
 {
-  "name": "bist-flow-anomaly",
+  "name": "trade-flow-anomaly",
   "version": "0.1.0",
   "description": "Explainable broker-flow anomaly detection for order-flow data, using robust (median/MAD) statistics.",
   "type": "module",

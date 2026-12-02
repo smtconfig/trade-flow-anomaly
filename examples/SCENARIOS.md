@@ -12,7 +12,7 @@ Not pre-registered: this was the first demo, run before this file existed.
 20 seeds, about 4.7M trades. Background trades are independent and identically
 distributed; four campaigns per session; about 0.2% of trades are stray large prints.
 
-### Result (original evaluator, commit a75d8c4)
+### Result (original evaluator, commit 7c57da3)
 
 |            | campaigns caught | median delay | from large prints | "spurious" |
 |------------|------------------|--------------|-------------------|------------|

@@ -99,3 +99,63 @@ baseline std to about sqrt(σ² + X²/72), so mean/std needs a live net flow of 
 If at X = 2M and in `burst` the mean/std primary catch rate is within 10 percentage points
 of median/MAD, the claim "the inflated std hides the next anomaly" is not supported at
 these thresholds, and the README will say so.
+
+### Result (added after the run; nothing above was changed)
+
+`npm run scenario:contamination`, 50 seeds × 7 arms × 2 methods, default thresholds:
+
+```
+              target caught by NET_FLOW_ANOMALY    target caught by any flow rule     median delay
+arm              median/MAD        mean/std        median/MAD        mean/std     median/MAD  mean/std
+control       39/50 (78%)    45/50 (90%)     47/50 (94%)    48/50 (96%)        1.1m      1.2m
+print 0.25M   39/50 (78%)    48/50 (96%)     47/50 (94%)    48/50 (96%)        1.1m      1.5m
+print 0.5M    39/50 (78%)    50/50 (100%)    47/50 (94%)    50/50 (100%)       1.1m      2.3m
+print 1M      39/50 (78%)    50/50 (100%)    47/50 (94%)    50/50 (100%)       1.1m      4.7m
+print 2M      39/50 (78%)     9/50 (18%)     47/50 (94%)    37/50 (74%)        1.1m      7.1m
+print 4M      39/50 (78%)     0/50 (0%)      47/50 (94%)    33/50 (66%)        1.1m      6.8m
+burst 10m     39/50 (78%)    37/50 (74%)     47/50 (94%)    45/50 (90%)        1.1m      6.5m
+```
+
+Prediction by prediction:
+
+1. Control within 3 campaigns: **wrong.** median/MAD 39, mean/std 45.
+2. median/MAD independent of the contamination: **held.** 39/50 in every arm.
+3. mean/std falls as the contamination grows: **partly held.** It collapses at 2M (18% against
+   78%, a 60-point gap) and 4M (0%), and is later at 250k–1M (1.5 → 4.7 min). But it does not
+   fall monotonically: at 250k–1M it catches *more* than its own control.
+4. `burst` behaves like a print of 1–2M: **wrong.** mean/std 74% against median/MAD 78%.
+5. Smaller gap on the secondary metric: **held.**
+
+Refutation criterion: at X = 2M the gap is 60 points, so the claim is supported for a single
+large print; in `burst` the gap is 4 points, so it is **not** supported for the more realistic
+short-campaign contamination at default thresholds.
+
+Design note that turned out wrong: the contamination never fired an event (0/50 in every arm),
+because 1.5 hours into the session the pair has about 18 closed windows and `minBaseline` is 24.
+
+### Exploratory follow-up (not pre-registered)
+
+Why does median/MAD miss 11 targets in every arm, and why does mean/std improve with a
+small contamination? Every one of those misses (11 for median/MAD, 5 for mean/std in control)
+has a NET_FLOW_ANOMALY for the same pair in the two hours before the target: a stray large
+print, reported correctly, that starts the 2-hour cooldown. A moderately inflated std stops
+mean/std from reporting those prints, so fewer cooldowns collide with the target.
+
+Rerunning with the cooldown disabled (`cooldownMs: 0`) for both methods isolates the z-score:
+
+```
+              target caught by NET_FLOW_ANOMALY    target caught by any flow rule     median delay
+arm              median/MAD        mean/std        median/MAD        mean/std     median/MAD  mean/std
+control       50/50 (100%)   50/50 (100%)    50/50 (100%)   50/50 (100%)       0.8m      1.1m
+print 0.5M    50/50 (100%)   50/50 (100%)    50/50 (100%)   50/50 (100%)       0.8m      2.3m
+print 1M      50/50 (100%)   50/50 (100%)    50/50 (100%)   50/50 (100%)       0.8m      4.7m
+print 2M      50/50 (100%)    9/50 (18%)     50/50 (100%)   37/50 (74%)        0.8m      7.1m
+print 4M      50/50 (100%)    0/50 (0%)      50/50 (100%)   33/50 (66%)        0.8m      6.8m
+burst 10m     50/50 (100%)   37/50 (74%)     50/50 (100%)   45/50 (90%)        0.9m      6.5m
+```
+
+With the cooldown out of the way, the mechanism in `robustStats.ts` shows up clearly:
+median/MAD is unaffected, mean/std gets slower as the contamination grows and then stops
+seeing the campaign. In this engine, however, the cooldown changes detection more than the
+choice of z-score does, in both scenarios. A cooldown that does not let a one-window print
+block a later sustained flow is an open design question.

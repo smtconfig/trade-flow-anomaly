@@ -14,8 +14,13 @@ const arg = process.argv[2];
 const seeds = arg ? [Number(arg)] : Array.from({ length: 20 }, (_, i) => i + 1);
 const verbose = seeds.length === 1;
 
-type Totals = { campaigns: number; detected: number; delays: number[]; fromLargePrints: number; spurious: number; largePrints: number };
-const empty = (): Totals => ({ campaigns: 0, detected: 0, delays: [], fromLargePrints: 0, spurious: 0, largePrints: 0 });
+type Totals = {
+  campaigns: number; detected: number; delays: number[];
+  fromLargePrints: number; fromCounterparty: number; spurious: number; largePrints: number;
+};
+const empty = (): Totals => ({
+  campaigns: 0, detected: 0, delays: [], fromLargePrints: 0, fromCounterparty: 0, spurious: 0, largePrints: 0,
+});
 const totals = { robust: empty(), classic: empty() };
 
 const add = (t: Totals, r: Evaluation, largePrints: number) => {
@@ -23,6 +28,7 @@ const add = (t: Totals, r: Evaluation, largePrints: number) => {
   t.detected += r.detected;
   t.delays.push(...r.delaysMin);
   t.fromLargePrints += r.fromLargePrints;
+  t.fromCounterparty += r.fromCounterparty;
   t.spurious += r.spurious;
   t.largePrints += largePrints;
 };
@@ -56,14 +62,16 @@ for (const seed of seeds) {
 const secs = ((Date.now() - started) / 1000).toFixed(1);
 console.log(`Replayed ${seeds.length} session(s), ${tradeCount.toLocaleString('en-US')} trades, in ${secs}s ` +
   `(both methods).\n`);
-console.log('                 campaigns   median   flow events from   spurious');
-console.log('                    caught    delay       large prints     events');
+console.log('                 campaigns   median   flow events from   flow events from   spurious');
+console.log('                    caught    delay       large prints   campaign counter-     events');
+console.log('                                                                    parties');
 for (const key of ['robust', 'classic'] as const) {
   const t = totals[key];
   const label = key === 'robust' ? 'median/MAD' : 'mean/std';
   const delay = t.delays.length ? `${median(t.delays).toFixed(1)}m` : '—';
   console.log(`  ${label.padEnd(12)} ${`${t.detected}/${t.campaigns}`.padStart(9)} ${delay.padStart(8)} ` +
-    `${String(t.fromLargePrints).padStart(18)} ${String(t.spurious).padStart(10)}`);
+    `${String(t.fromLargePrints).padStart(18)} ${String(t.fromCounterparty).padStart(18)} ${String(t.spurious).padStart(10)}`);
 }
 console.log(`\n(${totals.robust.largePrints} stray large prints were injected in total. Each is a real one-window` +
-  `\n net flow for its buyer and seller, so reporting it is correct behaviour, not noise.)`);
+  `\n net flow for its buyer and seller, so reporting it is correct behaviour, not noise. The same holds` +
+  `\n for a broker on the other side of a campaign. See examples/SCENARIOS.md.)`);

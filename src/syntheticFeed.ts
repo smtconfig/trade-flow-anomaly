@@ -44,6 +44,11 @@ export interface SessionOptions {
   campaignWarmupMs?: number;
   /** Probability that a trade is a stray large order. */
   strayLargeProb?: number;
+  /**
+   * Explicit campaigns instead of random ones (used by scenarios). When omitted, campaigns
+   * are drawn at random and the session is identical to earlier versions for the same seed.
+   */
+  campaigns?: Campaign[];
 }
 
 export interface Session {
@@ -84,8 +89,8 @@ export function generateSession(opts: SessionOptions = {}): Session {
   };
 
   // Campaigns on distinct symbols, each 20–40 minutes, spread over the session after warmup.
-  const campaigns: Campaign[] = [];
-  const count = Math.min(opts.campaignCount ?? 4, symbols.length);
+  const campaigns: Campaign[] = opts.campaigns ? [...opts.campaigns] : [];
+  const count = opts.campaigns ? 0 : Math.min(opts.campaignCount ?? 4, symbols.length);
   const pool = [...symbols];
   const span = durationMs - warmup;
   for (let i = 0; i < count; i++) {

@@ -11,7 +11,12 @@ export interface Evaluation {
   delaysMin: number[];
   /** Flow events explained by a stray large print (a real, if brief, net flow). */
   fromLargePrints: number;
-  /** Flow events explained by neither a campaign nor a large print. */
+  /**
+   * Flow events by another broker in a campaign's symbol, while it runs, on the opposite side.
+   * The campaign has to trade with someone; a counterparty that absorbs much of it has a real net flow.
+   */
+  fromCounterparty: number;
+  /** Flow events explained by none of the above. */
   spurious: number;
 }
 
@@ -44,12 +49,22 @@ export function evaluate(session: Session, opts: EngineOptions = {}): Evaluation
       delaysMin.push((first.ts - c.start) / 60_000);
     }
   }
+  // CONCENTRATION is buy-side only; NET_FLOW_ANOMALY carries its sign in detail.netLots.
+  const isBuying = (e: FlowEvent) => e.type === 'CONCENTRATION' || Number(e.detail.netLots) > 0;
+  const counterpartyOf = (e: FlowEvent) => session.campaigns.some((c) =>
+    c.symbol === e.symbol && c.broker !== e.broker && e.ts >= c.start && e.ts <= c.end + WINDOW_GRACE_MS &&
+    (c.side === 'buy') !== isBuying(e));
+
   let fromLargePrints = 0;
+  let fromCounterparty = 0;
   let spurious = 0;
   for (const e of flowEvents) {
     if (campaignOf(e)) continue;
     if (fromPrint(e)) fromLargePrints++;
+    else if (counterpartyOf(e)) fromCounterparty++;
     else spurious++;
   }
-  return { events, byType, campaigns: session.campaigns.length, detected, delaysMin, fromLargePrints, spurious };
+  return {
+    events, byType, campaigns: session.campaigns.length, detected, delaysMin, fromLargePrints, fromCounterparty, spurious,
+  };
 }

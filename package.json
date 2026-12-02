@@ -10,7 +10,8 @@
   "scripts": {
     "demo": "tsx examples/demo.ts",
     "test": "tsx --test test/*.test.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "scenario:contamination": "tsx examples/contamination.ts"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
